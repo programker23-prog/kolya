@@ -1,0 +1,19 @@
+llm:
+  endpoint: "https://api.openai.com/v1/chat/completions"
+  model: "gpt-4o-mini"
+  apiKeyEnv: "OPENAI_API_KEY"
+  timeoutMs: 15000
+agent:
+  maxSteps: 6
+store:
+  path: "./data"
+mail:
+  channel: "mock"
+  pollSeconds: 30
+  profile: "Outlook"
+  folder: "Inbox"
+audit:
+  hmacKeyEnv: "KOLYA_AUDIT_HMAC_KEY"
+web:
+  enabled: false
+  port: 8765
