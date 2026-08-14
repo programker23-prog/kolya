@@ -1,0 +1,16 @@
+<configuration>
+    <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <!-- No message-body/exception fields here by design: production code only
+                 ever logs structured event=key value pairs and ex.getMessage() (never
+                 a raw exception object, which would attach a full stack trace), so
+                 there is nothing to suppress at the appender level. See
+                 AgentLoop/EmailProcessor/OutlookMailChannel for the actual discipline. -->
+            <pattern>%d{ISO8601} [%thread] %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="STDOUT"/>
+    </root>
+</configuration>

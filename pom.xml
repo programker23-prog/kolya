@@ -52,6 +52,22 @@
       <artifactId>jacob</artifactId>
       <version>${jacob.version}</version>
     </dependency>
+    <!-- Native DLLs, runtime-only (Windows). Unpacked into target/natives by
+         maven-dependency-plugin below; never bundled into the shaded jar itself. -->
+    <dependency>
+      <groupId>io.github.osobolev</groupId>
+      <artifactId>jacob</artifactId>
+      <version>${jacob.version}</version>
+      <classifier>x64</classifier>
+      <type>dll</type>
+    </dependency>
+    <dependency>
+      <groupId>io.github.osobolev</groupId>
+      <artifactId>jacob</artifactId>
+      <version>${jacob.version}</version>
+      <classifier>x86</classifier>
+      <type>dll</type>
+    </dependency>
 
     <!-- Logging -->
     <dependency>
@@ -119,6 +135,40 @@
                   <mainClass>com.kolya.agent.Kolya</mainClass>
                 </transformer>
               </transformers>
+              <!-- The JACOB DLL "dependencies" (type=dll) are native binaries, not
+                   jars, so shade cannot bundle them; they must be excluded here and
+                   are instead unpacked separately by maven-dependency-plugin below. -->
+              <artifactSet>
+                <excludes>
+                  <exclude>io.github.osobolev:jacob:dll:x64</exclude>
+                  <exclude>io.github.osobolev:jacob:dll:x86</exclude>
+                </excludes>
+              </artifactSet>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- Unpacks the JACOB native DLLs next to the jar for a real Outlook run.
+           Never touched by `mvn test` (see the surefire config above) and irrelevant
+           to `mail.channel: mock`, since OutlookMailChannel is only instantiated when
+           mail.channel is "outlook". -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>3.7.1</version>
+        <executions>
+          <execution>
+            <id>copy-jacob-natives</id>
+            <phase>package</phase>
+            <goals>
+              <goal>copy-dependencies</goal>
+            </goals>
+            <configuration>
+              <includeArtifactIds>jacob</includeArtifactIds>
+              <includeTypes>dll</includeTypes>
+              <outputDirectory>${project.build.directory}/natives</outputDirectory>
+              <stripVersion>false</stripVersion>
             </configuration>
           </execution>
         </executions>
