@@ -1,10 +1,13 @@
 package com.kolya.web;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.kolya.agent.EmailProcessor;
 import com.kolya.audit.AuditRecord;
+import com.kolya.mail.MockMailChannel;
+import com.kolya.mail.Msg;
 import com.kolya.store.Reminder;
 import com.kolya.store.ReminderStore;
 import com.kolya.store.SeenStore;
@@ -21,7 +24,9 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Minimal local status dashboard, added on top of the assignment's original scope at
@@ -41,17 +46,28 @@ public class DashboardServer {
     private final SeenStore seenStore;
     private final File auditFile;
     private final EmailProcessor emailProcessor;
+    private final MockMailChannel mockMailChannel;
     private final ObjectMapper mapper = new ObjectMapper();
 
     private HttpServer server;
 
+    /**
+     * @param mockMailChannel nullable -- only present when Kolya is running with
+     *                         mail.channel: mock. Powers /api/seed-email, which lets
+     *                         the agent be exercised interactively (type an email,
+     *                         poll, watch the reply) on machines that can never run
+     *                         OutlookMailChannel, e.g. macOS, since JACOB/COM
+     *                         automation is Windows-only and Outlook for Mac has no
+     *                         COM object model at all.
+     */
     public DashboardServer(int port, ReminderStore reminderStore, SeenStore seenStore,
-                            File auditFile, EmailProcessor emailProcessor) {
+                            File auditFile, EmailProcessor emailProcessor, MockMailChannel mockMailChannel) {
         this.requestedPort = port;
         this.reminderStore = reminderStore;
         this.seenStore = seenStore;
         this.auditFile = auditFile;
         this.emailProcessor = emailProcessor;
+        this.mockMailChannel = mockMailChannel;
     }
 
     public void start() throws IOException {
@@ -61,6 +77,7 @@ public class DashboardServer {
         server.createContext("/api/reminders", this::handleReminders);
         server.createContext("/api/audit", this::handleAudit);
         server.createContext("/api/poll", this::handlePoll);
+        server.createContext("/api/seed-email", this::handleSeedEmail);
         server.setExecutor(null);
         server.start();
         log.info("event=dashboard_started port={}", getPort());
@@ -149,6 +166,44 @@ public class DashboardServer {
         ObjectNode root = mapper.createObjectNode();
         root.put("processed", processed);
         sendJson(exchange, root);
+    }
+
+    private void handleSeedEmail(HttpExchange exchange) throws IOException {
+        if (!"POST".equals(exchange.getRequestMethod())) {
+            sendResponse(exchange, 405, "text/plain", "method not allowed");
+            return;
+        }
+        if (mockMailChannel == null) {
+            sendJsonError(exchange, 400, "seed-email requires mail.channel: mock");
+            return;
+        }
+
+        JsonNode body;
+        try (InputStream in = exchange.getRequestBody()) {
+            body = mapper.readTree(readAll(in));
+        } catch (Exception e) {
+            sendJsonError(exchange, 400, "invalid JSON body");
+            return;
+        }
+
+        String from = body.path("from").asText("test@example.com");
+        String subject = body.path("subject").asText("");
+        String text = body.path("body").asText("");
+        String entryId = "seed-" + UUID.randomUUID();
+
+        Msg msg = new Msg(entryId, entryId, from, subject, text, Instant.now().toString());
+        mockMailChannel.seedUnread(msg);
+        log.info("event=dashboard_seed_email entryId={}", entryId);
+
+        ObjectNode response = mapper.createObjectNode();
+        response.put("entryId", entryId);
+        sendJson(exchange, response);
+    }
+
+    private void sendJsonError(HttpExchange exchange, int status, String message) throws IOException {
+        ObjectNode body = mapper.createObjectNode();
+        body.put("error", message);
+        sendResponse(exchange, status, "application/json; charset=utf-8", body.toString());
     }
 
     private int safeReminderCount() {

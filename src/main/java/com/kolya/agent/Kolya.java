@@ -40,9 +40,10 @@ public class Kolya {
         Wiring wiring = buildWiring(config, mailChannel, llmClient);
 
         if (config.getWeb() != null && config.getWeb().isEnabled()) {
+            MockMailChannel mockChannel = mailChannel instanceof MockMailChannel ? (MockMailChannel) mailChannel : null;
             DashboardServer dashboard = new DashboardServer(
                     config.getWeb().getPort(), wiring.reminderStore, wiring.seenStore,
-                    wiring.auditFile, wiring.processor);
+                    wiring.auditFile, wiring.processor, mockChannel);
             dashboard.start();
         }
 
