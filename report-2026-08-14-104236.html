@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Claude Code Insights</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: #f8fafc; color: #334155; line-height: 1.65; padding: 48px 24px; }
+    .container { max-width: 800px; margin: 0 auto; }
+    h1 { font-size: 32px; font-weight: 700; color: #0f172a; margin-bottom: 8px; }
+    h2 { font-size: 20px; font-weight: 600; color: #0f172a; margin-top: 48px; margin-bottom: 16px; }
+    .subtitle { color: #64748b; font-size: 15px; margin-bottom: 32px; }
+    .nav-toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 32px 0; padding: 16px; background: white; border-radius: 8px; border: 1px solid #e2e8f0; }
+    .nav-toc a { font-size: 12px; color: #64748b; text-decoration: none; padding: 6px 12px; border-radius: 6px; background: #f1f5f9; transition: all 0.15s; }
+    .nav-toc a:hover { background: #e2e8f0; color: #334155; }
+    .stats-row { display: flex; gap: 24px; margin-bottom: 40px; padding: 20px 0; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; }
+    .stat { text-align: center; }
+    .stat-value { font-size: 24px; font-weight: 700; color: #0f172a; }
+    .stat-label { font-size: 11px; color: #64748b; text-transform: uppercase; }
+    .at-a-glance { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border: 1px solid #f59e0b; border-radius: 12px; padding: 20px 24px; margin-bottom: 32px; }
+    .glance-title { font-size: 16px; font-weight: 700; color: #92400e; margin-bottom: 16px; }
+    .glance-sections { display: flex; flex-direction: column; gap: 12px; }
+    .glance-section { font-size: 14px; color: #78350f; line-height: 1.6; }
+    .glance-section strong { color: #92400e; }
+    .see-more { color: #b45309; text-decoration: none; font-size: 13px; white-space: nowrap; }
+    .see-more:hover { text-decoration: underline; }
+    .project-areas { display: flex; flex-direction: column; gap: 12px; margin-bottom: 32px; }
+    .project-area { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; }
+    .area-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .area-name { font-weight: 600; font-size: 15px; color: #0f172a; }
+    .area-count { font-size: 12px; color: #64748b; background: #f1f5f9; padding: 2px 8px; border-radius: 4px; }
+    .area-desc { font-size: 14px; color: #475569; line-height: 1.5; }
+    .narrative { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin-bottom: 24px; }
+    .narrative p { margin-bottom: 12px; font-size: 14px; color: #475569; line-height: 1.7; }
+    .key-insight { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 12px 16px; margin-top: 12px; font-size: 14px; color: #166534; }
+    .section-intro { font-size: 14px; color: #64748b; margin-bottom: 16px; }
+    .big-wins { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+    .big-win { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 16px; }
+    .big-win-title { font-weight: 600; font-size: 15px; color: #166534; margin-bottom: 8px; }
+    .big-win-desc { font-size: 14px; color: #15803d; line-height: 1.5; }
+    .friction-categories { display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px; }
+    .friction-category { background: #fef2f2; border: 1px solid #fca5a5; border-radius: 8px; padding: 16px; }
+    .friction-title { font-weight: 600; font-size: 15px; color: #991b1b; margin-bottom: 6px; }
+    .friction-desc { font-size: 13px; color: #7f1d1d; margin-bottom: 10px; }
+    .friction-examples { margin: 0 0 0 20px; font-size: 13px; color: #334155; }
+    .friction-examples li { margin-bottom: 4px; }
+    .claude-md-section { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 16px; margin-bottom: 20px; }
+    .claude-md-section h3 { font-size: 14px; font-weight: 600; color: #1e40af; margin: 0 0 12px 0; }
+    .claude-md-actions { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #dbeafe; }
+    .copy-all-btn { background: #2563eb; color: white; border: none; border-radius: 4px; padding: 6px 12px; font-size: 12px; cursor: pointer; font-weight: 500; transition: all 0.2s; }
+    .copy-all-btn:hover { background: #1d4ed8; }
+    .copy-all-btn.copied { background: #16a34a; }
+    .claude-md-item { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 10px 0; border-bottom: 1px solid #dbeafe; }
+    .claude-md-item:last-child { border-bottom: none; }
+    .cmd-checkbox { margin-top: 2px; }
+    .cmd-code { background: white; padding: 8px 12px; border-radius: 4px; font-size: 12px; color: #1e40af; border: 1px solid #bfdbfe; font-family: monospace; display: block; white-space: pre-wrap; word-break: break-word; flex: 1; }
+    .cmd-why { font-size: 12px; color: #64748b; width: 100%; padding-left: 24px; margin-top: 4px; }
+    .features-section, .patterns-section { display: flex; flex-direction: column; gap: 12px; margin: 16px 0; }
+    .feature-card { background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; padding: 16px; }
+    .pattern-card { background: #f0f9ff; border: 1px solid #7dd3fc; border-radius: 8px; padding: 16px; }
+    .feature-title, .pattern-title { font-weight: 600; font-size: 15px; color: #0f172a; margin-bottom: 6px; }
+    .feature-oneliner { font-size: 14px; color: #475569; margin-bottom: 8px; }
+    .pattern-summary { font-size: 14px; color: #475569; margin-bottom: 8px; }
+    .feature-why, .pattern-detail { font-size: 13px; color: #334155; line-height: 1.5; }
+    .feature-examples { margin-top: 12px; }
+    .feature-example { padding: 8px 0; border-top: 1px solid #d1fae5; }
+    .feature-example:first-child { border-top: none; }
+    .example-desc { font-size: 13px; color: #334155; margin-bottom: 6px; }
+    .example-code-row { display: flex; align-items: flex-start; gap: 8px; }
+    .example-code { flex: 1; background: #f1f5f9; padding: 8px 12px; border-radius: 4px; font-family: monospace; font-size: 12px; color: #334155; overflow-x: auto; white-space: pre-wrap; }
+    .copyable-prompt-section { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0; }
+    .copyable-prompt-row { display: flex; align-items: flex-start; gap: 8px; }
+    .copyable-prompt { flex: 1; background: #f8fafc; padding: 10px 12px; border-radius: 4px; font-family: monospace; font-size: 12px; color: #334155; border: 1px solid #e2e8f0; white-space: pre-wrap; line-height: 1.5; }
+    .feature-code { background: #f8fafc; padding: 12px; border-radius: 6px; margin-top: 12px; border: 1px solid #e2e8f0; display: flex; align-items: flex-start; gap: 8px; }
+    .feature-code code { flex: 1; font-family: monospace; font-size: 12px; color: #334155; white-space: pre-wrap; }
+    .pattern-prompt { background: #f8fafc; padding: 12px; border-radius: 6px; margin-top: 12px; border: 1px solid #e2e8f0; }
+    .pattern-prompt code { font-family: monospace; font-size: 12px; color: #334155; display: block; white-space: pre-wrap; margin-bottom: 8px; }
+    .prompt-label { font-size: 11px; font-weight: 600; text-transform: uppercase; color: #64748b; margin-bottom: 6px; }
+    .copy-btn { background: #e2e8f0; border: none; border-radius: 4px; padding: 4px 8px; font-size: 11px; cursor: pointer; color: #475569; flex-shrink: 0; }
+    .copy-btn:hover { background: #cbd5e1; }
+    .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 24px 0; }
+    .chart-card { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; }
+    .chart-title { font-size: 12px; font-weight: 600; color: #64748b; text-transform: uppercase; margin-bottom: 12px; }
+    .bar-row { display: flex; align-items: center; margin-bottom: 6px; }
+    .bar-label { width: 100px; font-size: 11px; color: #475569; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-track { flex: 1; height: 6px; background: #f1f5f9; border-radius: 3px; margin: 0 8px; }
+    .bar-fill { height: 100%; border-radius: 3px; }
+    .bar-value { width: 28px; font-size: 11px; font-weight: 500; color: #64748b; text-align: right; }
+    .empty { color: #94a3b8; font-size: 13px; }
+    .horizon-section { display: flex; flex-direction: column; gap: 16px; }
+    .horizon-card { background: linear-gradient(135deg, #faf5ff 0%, #f5f3ff 100%); border: 1px solid #c4b5fd; border-radius: 8px; padding: 16px; }
+    .horizon-title { font-weight: 600; font-size: 15px; color: #5b21b6; margin-bottom: 8px; }
+    .horizon-possible { font-size: 14px; color: #334155; margin-bottom: 10px; line-height: 1.5; }
+    .horizon-tip { font-size: 13px; color: #6b21a8; background: rgba(255,255,255,0.6); padding: 8px 12px; border-radius: 4px; }
+    .feedback-header { margin-top: 48px; color: #64748b; font-size: 16px; }
+    .feedback-intro { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
+    .feedback-section { margin-top: 16px; }
+    .feedback-section h3 { font-size: 14px; font-weight: 600; color: #475569; margin-bottom: 12px; }
+    .feedback-card { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 12px; }
+    .feedback-card.team-card { background: #eff6ff; border-color: #bfdbfe; }
+    .feedback-card.model-card { background: #faf5ff; border-color: #e9d5ff; }
+    .feedback-title { font-weight: 600; font-size: 14px; color: #0f172a; margin-bottom: 6px; }
+    .feedback-detail { font-size: 13px; color: #475569; line-height: 1.5; }
+    .feedback-evidence { font-size: 12px; color: #64748b; margin-top: 8px; }
+    .fun-ending { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border: 1px solid #fbbf24; border-radius: 12px; padding: 24px; margin-top: 40px; text-align: center; }
+    .fun-headline { font-size: 18px; font-weight: 600; color: #78350f; margin-bottom: 8px; }
+    .fun-detail { font-size: 14px; color: #92400e; }
+    .collapsible-section { margin-top: 16px; }
+    .collapsible-header { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 12px 0; border-bottom: 1px solid #e2e8f0; }
+    .collapsible-header h3 { margin: 0; font-size: 14px; font-weight: 600; color: #475569; }
+    .collapsible-arrow { font-size: 12px; color: #94a3b8; transition: transform 0.2s; }
+    .collapsible-content { display: none; padding-top: 16px; }
+    .collapsible-content.open { display: block; }
+    .collapsible-header.open .collapsible-arrow { transform: rotate(90deg); }
+    @media (max-width: 640px) { .charts-row { grid-template-columns: 1fr; } .stats-row { justify-content: center; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Claude Code Insights</h1>
+    <p class="subtitle">20 messages across 5 sessions (7 total) | 2026-08-13 to 2026-08-13</p>
+
+    
+    <div class="at-a-glance">
+      <div class="glance-title">At a Glance</div>
+      <div class="glance-sections">
+        <div class="glance-section"><strong>What's working:</strong> You work spec-first — writing PLAN.md and detailed requirements before handing off, so Claude executes against a written contract instead of improvising. The clearest payoff was the session where you specified the methodology, not just the features: asking for a TDD-style build from scratch produced a fully packaged, tested Maven project. You&apos;re also quick to cut losses, killing runs that drift instead of letting a bad trajectory burn an hour. <a href="#section-wins" class="see-more">Impressive Things You Did →</a></div>
+        <div class="glance-section"><strong>What's hindering you:</strong> On Claude&apos;s side: it opened several sessions with web research, shell probing, and clarifying questions instead of writing code, and it assumed an empty repo when a mid-flight project was already there. It also declared work done while a missing config file and XML syntax errors were still waiting to break at runtime. On your side: most of that guesswork came from context Claude didn&apos;t have — your Java version, what already existed in the repo, which package managers were missing — and interrupting within a minute meant restarting from zero rather than steering with a one-line correction. <a href="#section-friction" class="see-more">Where Things Go Wrong →</a></div>
+        <div class="glance-section"><strong>Quick wins to try:</strong> Have Claude generate a single idempotent setup.sh covering Homebrew, SDKMAN, Java 8, and Maven, plus a checked-in config.example.yaml and a startup validator, so environment and config issues stop eating whole sessions. Then wrap your project conventions into a Custom Skill — Java 8, Maven, TDD, don&apos;t research, start in src/main/java — so those constraints land in the first prompt every time. Add a Hook that runs the build after edits so syntax and packaging errors surface immediately rather than at the finish line. <a href="#section-features" class="see-more">Features to Try →</a></div>
+        <div class="glance-section"><strong>Ambitious workflows:</strong> Shift from planning conversations to acceptance contracts: hand Claude a spec plus a stopping condition like &quot;don&apos;t stop until mvn clean verify passes and the app boots against a mock channel,&quot; and let it write failing tests, implement, read its own stack traces, and fix them before you look. The bigger unlock is parallelism — define your module interfaces and test fixtures up front, then let subagents own disjoint pieces (mail adapters, LLM client, config, dashboard) simultaneously and reintegrate. You&apos;ve barely touched subagents so far; for a greenfield build of this size, that&apos;s your largest untapped multiplier. <a href="#section-horizon" class="see-more">On the Horizon →</a></div>
+      </div>
+    </div>
+    
+
+    <nav class="nav-toc">
+      <a href="#section-work">What You Work On</a>
+      <a href="#section-usage">How You Use CC</a>
+      <a href="#section-wins">Impressive Things</a>
+      <a href="#section-friction">Where Things Go Wrong</a>
+      <a href="#section-features">Features to Try</a>
+      <a href="#section-patterns">New Usage Patterns</a>
+      <a href="#section-horizon">On the Horizon</a>
+      <a href="#section-feedback">Team Feedback</a>
+    </nav>
+
+    <div class="stats-row">
+      <div class="stat"><div class="stat-value">20</div><div class="stat-label">Messages</div></div>
+      <div class="stat"><div class="stat-value">+4,849/-34</div><div class="stat-label">Lines</div></div>
+      <div class="stat"><div class="stat-value">59</div><div class="stat-label">Files</div></div>
+      <div class="stat"><div class="stat-value">1</div><div class="stat-label">Days</div></div>
+      <div class="stat"><div class="stat-value">20</div><div class="stat-label">Msgs/Day</div></div>
+    </div>
+
+    
+    <h2 id="section-work">What You Work On</h2>
+    <div class="project-areas">
+      
+        <div class="project-area">
+          <div class="area-header">
+            <span class="area-name">Kolya Outlook + LLM Email Assistant (Java/Maven)</span>
+            <span class="area-count">~5 sessions</span>
+          </div>
+          <div class="area-desc">The dominant effort across all sessions was building a Java 8 / Maven email assistant that integrates Outlook with an LLM for message triage and drafting. Claude was used to scaffold the project structure, write the bulk of the Java sources (86 Java files touched), and drive a TDD-style build with Maven. One session delivered a working, tested and packaged application including a mock-channel dashboard workaround.</div>
+        </div>
+      
+        <div class="project-area">
+          <div class="area-header">
+            <span class="area-name">Project Scoping, Planning and Spec Clarification</span>
+            <span class="area-count">~3 sessions</span>
+          </div>
+          <div class="area-desc">Several sessions were spent on up-front planning rather than code: Claude read PLAN.md and other Markdown specs, used WebFetch to research Outlook/Graph and LLM API options, and used AskUserQuestion to clarify requirements. These sessions frequently ended with the user interrupting before implementation began, and in one case Claude discovered the supposedly empty repo already contained a mid-flight project.</div>
+        </div>
+      
+        <div class="project-area">
+          <div class="area-header">
+            <span class="area-name">Local Environment and Toolchain Setup</span>
+            <span class="area-count">~2 sessions</span>
+          </div>
+          <div class="area-desc">Getting the project runnable on a Mac required substantial environment work, with heavy Bash usage to check the JDK, Maven and build tooling. Friction came from Homebrew and SDKMAN needing manual installation by the user, and from configuration files such as config.yaml being absent at runtime.</div>
+        </div>
+      
+        <div class="project-area">
+          <div class="area-header">
+            <span class="area-name">Build and Runtime Debugging</span>
+            <span class="area-count">~2 sessions</span>
+          </div>
+          <div class="area-desc">Claude was used to diagnose and fix build and runtime failures, including repeated XML parsing errors from &apos;--&apos; sequences inside pom.xml comments and a FileNotFoundException caused by the missing config.yaml. Edit and Read tools were used iteratively alongside Maven runs to isolate the failures, with LLM authentication errors still outstanding at the end of the final session.</div>
+        </div>
+      
+        <div class="project-area">
+          <div class="area-header">
+            <span class="area-name">Documentation and Configuration Authoring</span>
+            <span class="area-count">~2 sessions</span>
+          </div>
+          <div class="area-desc">Alongside the Java code, Claude wrote a significant amount of Markdown documentation (plans, READMEs, specs) plus YAML configuration and HTML for the dashboard view. TodoWrite was used to track the multi-step build plan, and Write was the second most-used tool overall, reflecting a largely greenfield authoring workload.</div>
+        </div>
+      
+    </div>
+    
+
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-title">What You Wanted</div>
+        <div class="bar-row">
+        <div class="bar-label">Greenfield Project Scaffolding</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#2563eb"></div></div>
+        <div class="bar-value">2</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Debugging Errors</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#2563eb"></div></div>
+        <div class="bar-value">2</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Greenfield Project Setup</div>
+        <div class="bar-track"><div class="bar-fill" style="width:50%;background:#2563eb"></div></div>
+        <div class="bar-value">1</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Build New Feature</div>
+        <div class="bar-track"><div class="bar-fill" style="width:50%;background:#2563eb"></div></div>
+        <div class="bar-value">1</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Greenfield Project Build</div>
+        <div class="bar-track"><div class="bar-fill" style="width:50%;background:#2563eb"></div></div>
+        <div class="bar-value">1</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Environment Setup</div>
+        <div class="bar-track"><div class="bar-fill" style="width:50%;background:#2563eb"></div></div>
+        <div class="bar-value">1</div>
+      </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Top Tools Used</div>
+        <div class="bar-row">
+        <div class="bar-label">Bash</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#0891b2"></div></div>
+        <div class="bar-value">141</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Write</div>
+        <div class="bar-track"><div class="bar-fill" style="width:43.262411347517734%;background:#0891b2"></div></div>
+        <div class="bar-value">61</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Edit</div>
+        <div class="bar-track"><div class="bar-fill" style="width:32.62411347517731%;background:#0891b2"></div></div>
+        <div class="bar-value">46</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">WebFetch</div>
+        <div class="bar-track"><div class="bar-fill" style="width:12.76595744680851%;background:#0891b2"></div></div>
+        <div class="bar-value">18</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Read</div>
+        <div class="bar-track"><div class="bar-fill" style="width:9.929078014184398%;background:#0891b2"></div></div>
+        <div class="bar-value">14</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">TodoWrite</div>
+        <div class="bar-track"><div class="bar-fill" style="width:9.219858156028367%;background:#0891b2"></div></div>
+        <div class="bar-value">13</div>
+      </div>
+      </div>
+    </div>
+
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-title">Languages</div>
+        <div class="bar-row">
+        <div class="bar-label">Java</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#10b981"></div></div>
+        <div class="bar-value">86</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Markdown</div>
+        <div class="bar-track"><div class="bar-fill" style="width:17.441860465116278%;background:#10b981"></div></div>
+        <div class="bar-value">15</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">HTML</div>
+        <div class="bar-track"><div class="bar-fill" style="width:5.813953488372093%;background:#10b981"></div></div>
+        <div class="bar-value">5</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">YAML</div>
+        <div class="bar-track"><div class="bar-fill" style="width:2.3255813953488373%;background:#10b981"></div></div>
+        <div class="bar-value">2</div>
+      </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Session Types</div>
+        <div class="bar-row">
+        <div class="bar-label">Single Task</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#8b5cf6"></div></div>
+        <div class="bar-value">4</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Multi Task</div>
+        <div class="bar-track"><div class="bar-fill" style="width:25%;background:#8b5cf6"></div></div>
+        <div class="bar-value">1</div>
+      </div>
+      </div>
+    </div>
+
+    
+    <h2 id="section-usage">How You Use Claude Code</h2>
+    <div class="narrative">
+      <p>You work in long, high-intensity bursts — five sessions crammed into a single day, 13 hours, 50 commits, but only 20 human messages. That ratio is the story: <strong>you write a large, detailed spec once and then let Claude run for hours</strong>. Your Java 8 Outlook+LLM email assistant spec was comprehensive enough that Claude could produce 86 Java files, a Maven build, TDD test coverage, and a mock-channel dashboard workaround without you steering line-by-line. The tool distribution reflects that autonomy — 141 Bash calls, 61 Writes, 46 Edits — Claude scaffolding, compiling, and iterating largely on its own while you watch.</p>
+<p>But you are also <strong>an extremely impatient interrupter when Claude stalls on preamble</strong>. In four of five sessions you killed the request within a minute or two — once immediately after submitting a detailed spec, once when Claude was doing web research and then fired an AskUserQuestion clarification prompt, once on a simple &apos;continue with PLAN.md.&apos; The pattern is unmistakable: you have zero tolerance for investigation, clarifying questions, or reconnaissance phases. You&apos;ve already decided what you want; time Claude spends probing the shell, fetching docs, or asking you to pick between options reads to you as failure to start. Three of your four friction signals are &apos;user_rejected_action&apos; — you&apos;re not correcting bad code, you&apos;re rejecting the *approach to getting started*.</p>
+<p>The tension is that the one session where you let Claude cook end-to-end is the only one that shipped. <strong>Your restarts are cheap and deliberate — you&apos;d rather re-prompt from scratch than watch Claude go down a path you don&apos;t like</strong>, and given the identical goal across all five sessions, you were essentially rerolling until you got a run that jumped straight to building. When code finally landed you dealt with real-world grit gracefully: a missing config.yaml FileNotFoundException, XML `--` comment errors breaking the build, hand-installing Homebrew and SDKMAN yourself. Environment pain doesn&apos;t bother you; ceremony does.</p>
+      <div class="key-insight"><strong>Key pattern:</strong> You drop a dense spec and give Claude a very short leash on preamble — if it researches or asks clarifying questions instead of building, you kill it and restart, but once it&apos;s actually writing code you let it run for hours untouched.</div>
+    </div>
+    
+
+    <!-- Response Time Distribution -->
+    <div class="chart-card" style="margin: 24px 0;">
+      <div class="chart-title">User Response Time Distribution</div>
+      <div class="bar-row">
+        <div class="bar-label">2-10s</div>
+        <div class="bar-track"><div class="bar-fill" style="width:0%;background:#6366f1"></div></div>
+        <div class="bar-value">0</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">10-30s</div>
+        <div class="bar-track"><div class="bar-fill" style="width:0%;background:#6366f1"></div></div>
+        <div class="bar-value">0</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">30s-1m</div>
+        <div class="bar-track"><div class="bar-fill" style="width:0%;background:#6366f1"></div></div>
+        <div class="bar-value">0</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">1-2m</div>
+        <div class="bar-track"><div class="bar-fill" style="width:50%;background:#6366f1"></div></div>
+        <div class="bar-value">2</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">2-5m</div>
+        <div class="bar-track"><div class="bar-fill" style="width:25%;background:#6366f1"></div></div>
+        <div class="bar-value">1</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">5-15m</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#6366f1"></div></div>
+        <div class="bar-value">4</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">>15m</div>
+        <div class="bar-track"><div class="bar-fill" style="width:0%;background:#6366f1"></div></div>
+        <div class="bar-value">0</div>
+      </div>
+      <div style="font-size: 12px; color: #64748b; margin-top: 8px;">
+        Median: 372.9s &bull; Average: 370.7s
+      </div>
+    </div>
+
+    <!-- Multi-clauding Section (matching Python reference) -->
+    <div class="chart-card" style="margin: 24px 0;">
+      <div class="chart-title">Multi-Clauding (Parallel Sessions)</div>
+      
+        <p style="font-size: 14px; color: #64748b; padding: 8px 0;">
+          No parallel session usage detected. You typically work with one Claude Code session at a time.
+        </p>
+      
+    </div>
+
+    <!-- Time of Day & Tool Errors -->
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-title" style="display: flex; align-items: center; gap: 12px;">
+          User Messages by Time of Day
+          <select id="timezone-select" style="font-size: 12px; padding: 4px 8px; border-radius: 4px; border: 1px solid #e2e8f0;">
+            <option value="0">PT (UTC-8)</option>
+            <option value="3">ET (UTC-5)</option>
+            <option value="8">London (UTC)</option>
+            <option value="9">CET (UTC+1)</option>
+            <option value="17">Tokyo (UTC+9)</option>
+            <option value="custom">Custom offset...</option>
+          </select>
+          <input type="number" id="custom-offset" placeholder="UTC offset" style="display: none; width: 80px; font-size: 12px; padding: 4px; border-radius: 4px; border: 1px solid #e2e8f0;">
+        </div>
+        <div id="hour-histogram">
+      <div class="bar-row">
+        <div class="bar-label">Morning (6-12)</div>
+        <div class="bar-track"><div class="bar-fill" style="width:0%;background:#8b5cf6"></div></div>
+        <div class="bar-value">0</div>
+      </div>
+
+      <div class="bar-row">
+        <div class="bar-label">Afternoon (12-18)</div>
+        <div class="bar-track"><div class="bar-fill" style="width:12.5%;background:#8b5cf6"></div></div>
+        <div class="bar-value">2</div>
+      </div>
+
+      <div class="bar-row">
+        <div class="bar-label">Evening (18-24)</div>
+        <div class="bar-track"><div class="bar-fill" style="width:12.5%;background:#8b5cf6"></div></div>
+        <div class="bar-value">2</div>
+      </div>
+
+      <div class="bar-row">
+        <div class="bar-label">Night (0-6)</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#8b5cf6"></div></div>
+        <div class="bar-value">16</div>
+      </div></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Tool Errors Encountered</div>
+        <div class="bar-row">
+        <div class="bar-label">Other</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#dc2626"></div></div>
+        <div class="bar-value">5</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Command Failed</div>
+        <div class="bar-track"><div class="bar-fill" style="width:80%;background:#dc2626"></div></div>
+        <div class="bar-value">4</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">User Rejected</div>
+        <div class="bar-track"><div class="bar-fill" style="width:60%;background:#dc2626"></div></div>
+        <div class="bar-value">3</div>
+      </div>
+      </div>
+    </div>
+
+    
+    <h2 id="section-wins">Impressive Things You Did</h2>
+    <p class="section-intro">Across a single intense 13-hour day, you drove a Java 8 Outlook+LLM email assistant from empty repo to a working, tested, packaged build — 50 commits and 86 Java files deep.</p>
+    <div class="big-wins">
+      
+        <div class="big-win">
+          <div class="big-win-title">TDD-first greenfield Java build</div>
+          <div class="big-win-desc">You asked for the entire email assistant to be built test-driven from scratch, not bolted on afterward. That framing paid off — the final session produced a fully packaged Maven project with tests passing, which is why it was the one session that actually landed. Specifying the methodology up front, rather than just the feature list, is what turned a vague scaffolding request into shippable code.</div>
+        </div>
+      
+        <div class="big-win">
+          <div class="big-win-title">Aggressive interruption of wrong turns</div>
+          <div class="big-win-desc">You interrupted four separate sessions within minutes when Claude drifted into web research, shell probing, or clarification loops instead of writing code. Rather than letting a bad trajectory burn an hour, you killed it and restarted with a tighter spec. That instinct for cutting losses early is why the day ended with a working build instead of five half-explored plans.</div>
+        </div>
+      
+        <div class="big-win">
+          <div class="big-win-title">Spec-then-iterate with PLAN.md</div>
+          <div class="big-win-desc">You anchored the work in a persistent PLAN.md and wrote detailed specs before handing off, giving each new session a concrete starting point rather than re-explaining context. Combined with heavy Bash and Write usage — 141 and 61 calls — you kept Claude executing against a written plan instead of improvising. The Markdown-heavy file mix shows you treated documentation as infrastructure, not afterthought.</div>
+        </div>
+      
+    </div>
+    
+
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-title">What Helped Most (Claude's Capabilities)</div>
+        <div class="bar-row">
+        <div class="bar-label">Proactive Help</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#16a34a"></div></div>
+        <div class="bar-value">1</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Correct Code Edits</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#16a34a"></div></div>
+        <div class="bar-value">1</div>
+      </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Outcomes</div>
+        <div class="bar-row">
+        <div class="bar-label">Not Achieved</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#8b5cf6"></div></div>
+        <div class="bar-value">4</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Mostly Achieved</div>
+        <div class="bar-track"><div class="bar-fill" style="width:25%;background:#8b5cf6"></div></div>
+        <div class="bar-value">1</div>
+      </div>
+      </div>
+    </div>
+
+    
+    <h2 id="section-friction">Where Things Go Wrong</h2>
+    <p class="section-intro">Across five sessions on one long day of building the same Outlook+LLM Java assistant, you repeatedly abandoned runs within minutes of starting them, and the one session you let finish still stalled out on environment and config errors.</p>
+    <div class="friction-categories">
+      
+        <div class="friction-category">
+          <div class="friction-title">Early interruptions before any code lands</div>
+          <div class="friction-desc">You interrupted four of five sessions within roughly one to two minutes of submitting a request, usually while Claude was still researching, probing the shell, or asking clarifying questions. If the opening moves aren&apos;t what you want, it&apos;s faster to say so in a follow-up message than to kill the run and restart from scratch — or to state up front &quot;skip research, start writing code in src/main/java now.&quot;</div>
+          <ul class="friction-examples"><li>You submitted a detailed spec for the Java Outlook/LLM assistant, then interrupted two minutes later — the entire spec had to be re-sent in a later session, costing you a full restart</li><li>You asked Claude to continue with PLAN.md and interrupted immediately, so the plan file was read but no step from it was ever executed</li></ul>
+        </div>
+      
+        <div class="friction-category">
+          <div class="friction-title">Unstated repo and environment context</div>
+          <div class="friction-desc">Claude started from wrong assumptions about your machine and repository because those facts weren&apos;t in the prompt. Telling Claude up front what already exists — the in-progress project, your Java version, your missing package managers — avoids turns spent discovering it.</div>
+          <ul class="friction-examples"><li>Claude treated the repo as empty and had to stop and investigate a mid-flight project it discovered, ending that session still in planning with zero implementation</li><li>Homebrew and SDKMAN weren&apos;t installed, so you had to install them by hand mid-build before Maven would run at all</li></ul>
+        </div>
+      
+        <div class="friction-category">
+          <div class="friction-title">Runtime and build failures at the finish line</div>
+          <div class="friction-desc">The one session that produced a working project still broke at the last mile on config and syntax issues that a quick verification pass would have caught. Asking Claude to run the packaged jar end-to-end and generate a sample config before declaring done would surface these while it&apos;s still in context.</div>
+          <ul class="friction-examples"><li>A missing config.yaml threw FileNotFoundException the first time you actually ran the assistant, after Claude had already reported the build as packaged</li><li>Repeated &apos;--&apos; inside XML comments broke the Maven build more than once, forcing re-edits of pom.xml across 86 Java files&apos; worth of work</li></ul>
+        </div>
+      
+    </div>
+    
+
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-title">Primary Friction Types</div>
+        <div class="bar-row">
+        <div class="bar-label">User Rejected Action</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#dc2626"></div></div>
+        <div class="bar-value">3</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Environment Setup Issues</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#dc2626"></div></div>
+        <div class="bar-value">3</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Buggy Code</div>
+        <div class="bar-track"><div class="bar-fill" style="width:66.66666666666666%;background:#dc2626"></div></div>
+        <div class="bar-value">2</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Wrong Approach</div>
+        <div class="bar-track"><div class="bar-fill" style="width:33.33333333333333%;background:#dc2626"></div></div>
+        <div class="bar-value">1</div>
+      </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Inferred Satisfaction (model-estimated)</div>
+        <div class="bar-row">
+        <div class="bar-label">Dissatisfied</div>
+        <div class="bar-track"><div class="bar-fill" style="width:25%;background:#eab308"></div></div>
+        <div class="bar-value">1</div>
+      </div>
+<div class="bar-row">
+        <div class="bar-label">Likely Satisfied</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#eab308"></div></div>
+        <div class="bar-value">4</div>
+      </div>
+      </div>
+    </div>
+
+    
+    
+    <h2 id="section-features">Existing CC Features to Try</h2>
+    <div class="claude-md-section">
+      <h3>Suggested CLAUDE.md Additions</h3>
+      <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">Just copy this into Claude Code to add it to your CLAUDE.md.</p>
+      <div class="claude-md-actions">
+        <button class="copy-all-btn" onclick="copyAllCheckedClaudeMd()">Copy All Checked</button>
+      </div>
+      
+        <div class="claude-md-item">
+          <input type="checkbox" id="cmd-0" class="cmd-checkbox" checked data-text="Add at the very top of CLAUDE.md as the first &apos;## Project Context&apos; section.\n\n## Project Context
+This repo is the Kolya Outlook + LLM email assistant: Java 8, Maven, TDD-first. Before planning or scaffolding, read PLAN.md and run `git log --oneline -10` plus `ls -R src` to discover existing in-progress work — never assume the repo is empty.">
+          <label for="cmd-0">
+            <code class="cmd-code">## Project Context
+This repo is the Kolya Outlook + LLM email assistant: Java 8, Maven, TDD-first. Before planning or scaffolding, read PLAN.md and run `git log --oneline -10` plus `ls -R src` to discover existing in-progress work — never assume the repo is empty.</code>
+            <button class="copy-btn" onclick="copyCmdItem(0)">Copy</button>
+          </label>
+          <div class="cmd-why">Multiple sessions were lost to Claude re-investigating scope or wrongly assuming an empty repo when a mid-flight project already existed.</div>
+        </div>
+      
+        <div class="claude-md-item">
+          <input type="checkbox" id="cmd-1" class="cmd-checkbox" checked data-text="Add as a &apos;## Working Style&apos; section near the top, right after Project Context.\n\n## Working Style
+Start implementing immediately. Do not open with web research, shell probing, or AskUserQuestion clarification rounds — make a reasonable assumption, state it in one line, and write code. Ask questions only if a choice is irreversible.">
+          <label for="cmd-1">
+            <code class="cmd-code">## Working Style
+Start implementing immediately. Do not open with web research, shell probing, or AskUserQuestion clarification rounds — make a reasonable assumption, state it in one line, and write code. Ask questions only if a choice is irreversible.</code>
+            <button class="copy-btn" onclick="copyCmdItem(1)">Copy</button>
+          </label>
+          <div class="cmd-why">Four of six sessions ended with the user interrupting Claude within 1-2 minutes while it was still researching or asking clarifying questions instead of producing code.</div>
+        </div>
+      
+        <div class="claude-md-item">
+          <input type="checkbox" id="cmd-2" class="cmd-checkbox" checked data-text="Add as a &apos;## Build &amp; Config Conventions&apos; section below Working Style.\n\n## Build &amp; Config Conventions
+- Target Java 8 with Maven; run `mvn -q clean test` after every change set.
+- Never use `--` inside XML comments in pom.xml (breaks the build).
+- Any new config key must ship with a committed `config.example.yaml` and code that fails with a clear message (not FileNotFoundException) when `config.yaml` is missing.">
+          <label for="cmd-2">
+            <code class="cmd-code">## Build &amp; Config Conventions
+- Target Java 8 with Maven; run `mvn -q clean test` after every change set.
+- Never use `--` inside XML comments in pom.xml (breaks the build).
+- Any new config key must ship with a committed `config.example.yaml` and code that fails with a clear message (not FileNotFoundException) when `config.yaml` is missing.</code>
+            <button class="copy-btn" onclick="copyCmdItem(2)">Copy</button>
+          </label>
+          <div class="cmd-why">Repeated XML &apos;--&apos; comment build breaks and a missing config.yaml FileNotFoundException were the main friction points in the one session that produced code.</div>
+        </div>
+      
+        <div class="claude-md-item">
+          <input type="checkbox" id="cmd-3" class="cmd-checkbox" checked data-text="Add as a &apos;## Local Environment&apos; section at the end of CLAUDE.md.\n\n## Local Environment (macOS)
+Assume Homebrew and SDKMAN may not be installed. When setup is needed, emit a single copy-pasteable `setup.sh` block rather than running interactive installers mid-task.">
+          <label for="cmd-3">
+            <code class="cmd-code">## Local Environment (macOS)
+Assume Homebrew and SDKMAN may not be installed. When setup is needed, emit a single copy-pasteable `setup.sh` block rather than running interactive installers mid-task.</code>
+            <button class="copy-btn" onclick="copyCmdItem(3)">Copy</button>
+          </label>
+          <div class="cmd-why">Environment setup issues appeared in 3 sessions and the user had to install Homebrew/SDKMAN manually.</div>
+        </div>
+      
+    </div>
+    
+    
+    <p style="font-size: 13px; color: #64748b; margin-bottom: 12px;">Just copy this into Claude Code and it'll set it up for you.</p>
+    <div class="features-section">
+      
+        <div class="feature-card">
+          <div class="feature-title">Custom Skills</div>
+          <div class="feature-oneliner">Reusable prompts stored as markdown that run with a single slash command.</div>
+          <div class="feature-why"><strong>Why for you:</strong> You restarted the same &apos;build the Kolya Outlook+LLM assistant&apos; request five times with a long spec each time; a skill lets you fire the whole spec with /kolya and get straight to code.</div>
+          
+          <div class="feature-examples">
+            <div class="feature-example">
+              <div class="example-code-row">
+                <code class="example-code">mkdir -p .claude/skills/kolya &amp;&amp; cat &gt; .claude/skills/kolya/SKILL.md &lt;&lt;&apos;EOF&apos;
+---
+name: kolya
+description: Continue building the Kolya Outlook+LLM email assistant
+---
+1. Read PLAN.md and `git log --oneline -10` to find current state.
+2. Pick the next unchecked item in PLAN.md.
+3. Write the failing test first (JUnit, Java 8), then the implementation.
+4. Run `mvn -q clean test`.
+5. Commit with a conventional-commit message. Do NOT ask clarifying questions unless a choice is irreversible.
+EOF</code>
+                <button class="copy-btn" onclick="copyText(this)">Copy</button>
+              </div>
+            </div>
+          </div>
+          
+        </div>
+      
+        <div class="feature-card">
+          <div class="feature-title">Hooks</div>
+          <div class="feature-oneliner">Shell commands that auto-run at lifecycle events like after a file edit.</div>
+          <div class="feature-why"><strong>Why for you:</strong> Your buggy-code and build friction came from pom.xml &apos;--&apos; comment errors and untested edits; a post-edit hook running the Maven build catches both instantly.</div>
+          
+          <div class="feature-examples">
+            <div class="feature-example">
+              <div class="example-code-row">
+                <code class="example-code">// .claude/settings.json
+{
+  &quot;hooks&quot;: {
+    &quot;PostToolUse&quot;: [
+      {
+        &quot;matcher&quot;: &quot;Edit|Write&quot;,
+        &quot;hooks&quot;: [
+          { &quot;type&quot;: &quot;command&quot;, &quot;command&quot;: &quot;mvn -q -o compile 2&gt;&amp;1 | tail -20&quot; }
+        ]
+      }
+    ]
+  }
+}</code>
+                <button class="copy-btn" onclick="copyText(this)">Copy</button>
+              </div>
+            </div>
+          </div>
+          
+        </div>
+      
+        <div class="feature-card">
+          <div class="feature-title">Task Agents</div>
+          <div class="feature-oneliner">Claude spawns focused subagents to explore code or work in parallel.</div>
+          <div class="feature-why"><strong>Why for you:</strong> One session was wasted with Claude polling for background agents and re-discovering the existing project; delegating discovery to one agent while you keep the main thread on implementation avoids that dead time.</div>
+          
+          <div class="feature-examples">
+            <div class="feature-example">
+              <div class="example-code-row">
+                <code class="example-code">claude &quot;Use one agent to summarize the current state of PLAN.md and src/, then immediately start implementing the next unchecked PLAN.md item TDD-style. Don&apos;t wait to ask me questions.&quot;</code>
+                <button class="copy-btn" onclick="copyText(this)">Copy</button>
+              </div>
+            </div>
+          </div>
+          
+        </div>
+      
+    </div>
+    
+    
+    <h2 id="section-patterns">New Ways to Use Claude Code</h2>
+    <p style="font-size: 13px; color: #64748b; margin-bottom: 12px;">Just copy this into Claude Code and it'll walk you through it.</p>
+    <div class="patterns-section">
+      
+        <div class="pattern-card">
+          <div class="pattern-title">Stop interrupting — front-load constraints instead</div>
+          <div class="pattern-summary">Four sessions died to immediate interrupts because Claude opened with research and questions. Put your constraints in the first prompt so there is nothing to ask.</div>
+          <div class="pattern-detail">Your one successful session (&apos;Java 8, TDD, testable on a Mac&apos;) worked because the constraints were explicit up front. The failed sessions gave a spec but no execution rules, so Claude defaulted to WebFetch and AskUserQuestion. Moving those rules into CLAUDE.md means every session inherits them. Then a short prompt is enough.</div>
+          
+          <div class="copyable-prompt-section">
+            <div class="prompt-label">Paste into Claude Code:</div>
+            <div class="copyable-prompt-row">
+              <code class="copyable-prompt">Read PLAN.md, then implement the next unchecked item. Java 8 + Maven, TDD (test first), no web research, no clarifying questions. State any assumption in one line and keep going. Run `mvn -q clean test` before you report back.</code>
+              <button class="copy-btn" onclick="copyText(this)">Copy</button>
+            </div>
+          </div>
+          
+        </div>
+      
+        <div class="pattern-card">
+          <div class="pattern-title">Make config failures loud and testable</div>
+          <div class="pattern-summary">Add a startup config validator plus a checked-in config.example.yaml so missing keys fail with a readable message, not a FileNotFoundException.</div>
+          <div class="pattern-detail">Your only delivered build broke at runtime on a missing config.yaml and LLM auth errors — classic last-mile friction. A validation step that lists every missing/blank key at boot turns a 20-minute debug into a 20-second fix. Pair it with a `mvn test` case that loads config.example.yaml so drift is caught in CI.</div>
+          
+          <div class="copyable-prompt-section">
+            <div class="prompt-label">Paste into Claude Code:</div>
+            <div class="copyable-prompt-row">
+              <code class="copyable-prompt">Add a ConfigLoader that reads config.yaml, falls back to a clear error listing every missing required key (including LLM API credentials), and ship a committed config.example.yaml. Write JUnit tests covering: file missing, key missing, and valid load.</code>
+              <button class="copy-btn" onclick="copyText(this)">Copy</button>
+            </div>
+          </div>
+          
+        </div>
+      
+        <div class="pattern-card">
+          <div class="pattern-title">Use PLAN.md as the single source of session state</div>
+          <div class="pattern-summary">Keep PLAN.md as a checkbox list Claude updates as it goes, so &apos;continue with PLAN.md&apos; is unambiguous.</div>
+          <div class="pattern-detail">You literally asked Claude to &apos;continue with PLAN.md&apos; and it stalled. If PLAN.md holds numbered checkboxes with the exact next command, resuming takes zero discovery. Have Claude tick the box and commit in the same change, so `git log` and PLAN.md never disagree. This directly fixes the &apos;assumed empty repo, actually mid-flight&apos; friction.</div>
+          
+          <div class="copyable-prompt-section">
+            <div class="prompt-label">Paste into Claude Code:</div>
+            <div class="copyable-prompt-row">
+              <code class="copyable-prompt">Rewrite PLAN.md as a numbered checkbox list of remaining tasks, each with the file(s) to touch and the test to write. Then implement item 1, check the box, and commit both together.</code>
+              <button class="copy-btn" onclick="copyText(this)">Copy</button>
+            </div>
+          </div>
+          
+        </div>
+      
+        <div class="pattern-card">
+          <div class="pattern-title">Automate the macOS bootstrap once</div>
+          <div class="pattern-summary">Have Claude generate a single idempotent setup.sh covering Homebrew, SDKMAN, Java 8, and Maven so environment setup never eats a session again.</div>
+          <div class="pattern-detail">Environment setup issues showed up in 3 of your sessions and you ended up installing Homebrew/SDKMAN by hand. A committed setup.sh plus a README section makes this a one-liner on any machine. Bonus: you can then run headless CI checks with the same script.</div>
+          
+          <div class="copyable-prompt-section">
+            <div class="prompt-label">Paste into Claude Code:</div>
+            <div class="copyable-prompt-row">
+              <code class="copyable-prompt">Write an idempotent scripts/setup.sh for macOS that installs Homebrew if missing, then SDKMAN, then Java 8 (temurin) and Maven, verifies versions, and exits non-zero with a clear message on failure. Add a Quickstart section to README.md referencing it.</code>
+              <button class="copy-btn" onclick="copyText(this)">Copy</button>
+            </div>
+          </div>
+          
+        </div>
+      
+    </div>
+    
+    
+
+    
+    <h2 id="section-horizon">On the Horizon</h2>
+    <p class="section-intro">Your Kolya sessions show a pattern worth breaking: five restarts of the same Java/Outlook assistant where planning and clarification consumed the session, and only the run that committed to TDD-from-scratch actually shipped working, packaged code — the next leap is letting agents run long, verify themselves, and hand you back a green build instead of a question.</p>
+    <div class="horizon-section">
+      
+        <div class="horizon-card">
+          <div class="horizon-title">Spec-to-green-build autonomous TDD loop</div>
+          <div class="horizon-possible">Instead of a planning conversation that gets interrupted, hand Claude a spec and a single acceptance contract: &apos;do not stop until `mvn clean verify` passes and the app boots against a mock Exchange channel.&apos; The agent writes failing tests first, implements, runs the build, reads the stack traces, and fixes its own XML comment errors and missing config.yaml before you ever see them. Your one successful session already proved this shape works — the difference was permission to build rather than ask.</div>
+          <div class="horizon-tip"><strong>Getting started:</strong> Start the session with an explicit stop-condition and a TodoWrite-backed plan, and let Bash run the Maven loop unattended; use a CLAUDE.md that pre-answers the clarifying questions Claude kept asking.</div>
+          <div class="pattern-prompt"><div class="prompt-label">Paste into Claude Code:</div><code>Read PLAN.md and the existing repo state first — assume this is a mid-flight project, not an empty directory. Then build the Kolya Outlook+LLM email assistant end-to-end in Java 8 / Maven, TDD-style.
+
+Rules for this session:
+1. Do NOT ask me clarifying questions. If a decision is ambiguous, pick the simplest reasonable option, write it into DECISIONS.md, and keep going.
+2. Work in this loop until it is green: write a failing JUnit test -&gt; implement -&gt; `mvn clean verify` -&gt; read the failure output -&gt; fix. Repeat.
+3. Bootstrap the runtime environment yourself: generate a default config.yaml with sane placeholder values and a config.example.yaml, and make the app fail with a clear actionable message (not FileNotFoundException) if config is missing.
+4. Validate pom.xml after every edit — no &apos;--&apos; sequences inside XML comments.
+5. Use a mock email channel so everything is testable on a Mac with zero real Outlook credentials. Real Exchange/Graph is behind an interface with a mock and a real impl.
+6. Finish with: `mvn clean package` producing a runnable jar, a `./run.sh` that starts it against the mock channel, and a README with exact copy-paste commands.
+
+Only report back to me when the build is green and `./run.sh` works, or when you are truly blocked. Use TodoWrite to track progress as you go.</code><button class="copy-btn" onclick="copyText(this)">Copy</button></div>
+        </div>
+      
+        <div class="horizon-card">
+          <div class="horizon-title">Parallel agents for module fan-out</div>
+          <div class="horizon-possible">Your 86 Java files were built sequentially in one long 13-hour stretch; the same work can fan out across subagents that own disjoint modules — mail channel adapters, LLM client, config/bootstrap, dashboard UI — each writing against a shared interface contract you define up front. A lead agent defines the interfaces and test fixtures, spawns workers in parallel, then reintegrates and runs the full suite. You used the Agent tool only 3 times across 5 sessions; this is the biggest untapped multiplier in your data.</div>
+          <div class="horizon-tip"><strong>Getting started:</strong> Have Claude write the interface contracts and test doubles first, then dispatch parallel Agent subagents per module with strict file-ownership boundaries so they never edit the same files.</div>
+          <div class="pattern-prompt"><div class="prompt-label">Paste into Claude Code:</div><code>Act as a lead architect for the Kolya Outlook+LLM email assistant (Java 8 / Maven).
+
+Phase 1 (you do this alone, sequentially): Define the module boundaries and write ONLY the interfaces, DTOs, and shared test fixtures. Modules: (a) MailChannel — Outlook/Graph adapter + mock impl, (b) LlmClient — provider abstraction, auth, retry, (c) ConfigBootstrap — config.yaml loading, validation, friendly errors, (d) Dashboard — the HTML/mock-channel view. Commit this scaffolding and make sure `mvn clean verify` passes with everything stubbed.
+
+Phase 2: Launch one subagent per module IN PARALLEL. Give each subagent: its interface contract, an explicit list of files it exclusively owns, and the instruction &apos;write tests first, implement, and do not touch files outside your ownership list.&apos; Each must leave `mvn clean verify` green for its own tests.
+
+Phase 3: Reintegrate. Run the full test suite, resolve any conflicts yourself, wire the modules together in a Main class, and produce a runnable jar.
+
+Report a single summary at the end: what each subagent built, test counts, and anything you had to reconcile.</code><button class="copy-btn" onclick="copyText(this)">Copy</button></div>
+        </div>
+      
+        <div class="horizon-card">
+          <div class="horizon-title">Self-healing environment and runtime preflight</div>
+          <div class="horizon-possible">Three of your five sessions hit environment friction — Homebrew and SDKMAN installed by hand, missing config.yaml blowing up at runtime, broken XML comments killing builds. An agent can own this entirely: probe the machine, install or document what&apos;s missing, generate a preflight check that runs before the app starts, and add a CI workflow so the same class of failure can never reach you again. The goal is that &apos;testing on local machine&apos; stops being a goal at all.</div>
+          <div class="horizon-tip"><strong>Getting started:</strong> Ask Claude to write a bootstrap script plus a GitHub Actions workflow, then have it verify by deliberately breaking the environment and confirming the error messages are actionable.</div>
+          <div class="pattern-prompt"><div class="prompt-label">Paste into Claude Code:</div><code>The last few runs of this project died on environment issues: Homebrew/SDKMAN had to be installed manually, a missing config.yaml threw a raw FileNotFoundException at runtime, and &apos;--&apos; inside XML comments broke the Maven build.
+
+Make all three impossible going forward:
+
+1. Write `bootstrap.sh` that detects macOS, checks for Homebrew, SDKMAN, Java 8, and Maven, installs whatever is missing (prompting before any install), and verifies with version output. It must be idempotent — safe to run twice.
+
+2. Add a startup preflight in the Java app: validate config.yaml exists and every required key is present and non-placeholder. On failure print a numbered, human-readable list of exactly what to fix and where, then exit(1). Never surface a raw stack trace for a config problem. Cover LLM auth credentials specifically — that was the last thing that broke.
+
+3. Add `.github/workflows/ci.yml` running `mvn clean verify` on Java 8, plus an xmllint step that fails the build on malformed pom.xml.
+
+4. Prove it works: temporarily delete config.yaml, run the app, show me the friendly error. Temporarily corrupt an XML comment, run the lint, show me the failure. Then restore both.
+
+Write tests for the preflight validator. Don&apos;t stop until `mvn clean verify` is green and you&apos;ve demonstrated all four steps.</code><button class="copy-btn" onclick="copyText(this)">Copy</button></div>
+        </div>
+      
+    </div>
+    
+
+    
+    <div class="fun-ending">
+      <div class="fun-headline">"Four false starts in a row — the user kept hitting Escape within seconds of pasting the spec, until attempt #5 finally shipped a fully tested Java email assistant"</div>
+      <div class="fun-detail">Across a single 13-hour day on the &apos;Kolya&apos; Outlook+LLM assistant, four sessions died on impact: one interrupted two minutes in, one within a minute, one mid-clarifying-question, and one right after &apos;continue with PLAN.md.&apos; Claude also opened the day by assuming an empty repo and instead finding a mid-flight project already there. The last run finally landed — 86 Java files, a mock-channel dashboard workaround, and a user fighting Homebrew and SDKMAN by hand at the finish line.</div>
+    </div>
+    
+
+    
+  </div>
+  <script>
+    function toggleCollapsible(header) {
+      header.classList.toggle('open');
+      const content = header.nextElementSibling;
+      content.classList.toggle('open');
+    }
+    function copyText(btn) {
+      const code = btn.previousElementSibling;
+      navigator.clipboard.writeText(code.textContent).then(() => {
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
+      });
+    }
+    function copyCmdItem(idx) {
+      const checkbox = document.getElementById('cmd-' + idx);
+      if (checkbox) {
+        const text = checkbox.dataset.text;
+        navigator.clipboard.writeText(text).then(() => {
+          const btn = checkbox.nextElementSibling.querySelector('.copy-btn');
+          if (btn) { btn.textContent = 'Copied!'; setTimeout(() => { btn.textContent = 'Copy'; }, 2000); }
+        });
+      }
+    }
+    function copyAllCheckedClaudeMd() {
+      const checkboxes = document.querySelectorAll('.cmd-checkbox:checked');
+      const texts = [];
+      checkboxes.forEach(cb => {
+        if (cb.dataset.text) { texts.push(cb.dataset.text); }
+      });
+      const combined = texts.join('\n');
+      const btn = document.querySelector('.copy-all-btn');
+      if (btn) {
+        navigator.clipboard.writeText(combined).then(() => {
+          btn.textContent = 'Copied ' + texts.length + ' items!';
+          btn.classList.add('copied');
+          setTimeout(() => { btn.textContent = 'Copy All Checked'; btn.classList.remove('copied'); }, 2000);
+        });
+      }
+    }
+    // Timezone selector for time of day chart (data is from our own analytics, not user input)
+    const rawHourCounts = {"1":7,"2":6,"3":2,"4":1,"15":2,"21":1,"22":1};
+    function updateHourHistogram(offsetFromPT) {
+      const periods = [
+        { label: "Morning (6-12)", range: [6,7,8,9,10,11] },
+        { label: "Afternoon (12-18)", range: [12,13,14,15,16,17] },
+        { label: "Evening (18-24)", range: [18,19,20,21,22,23] },
+        { label: "Night (0-6)", range: [0,1,2,3,4,5] }
+      ];
+      const adjustedCounts = {};
+      for (const [hour, count] of Object.entries(rawHourCounts)) {
+        const newHour = (parseInt(hour) + offsetFromPT + 24) % 24;
+        adjustedCounts[newHour] = (adjustedCounts[newHour] || 0) + count;
+      }
+      const periodCounts = periods.map(p => ({
+        label: p.label,
+        count: p.range.reduce((sum, h) => sum + (adjustedCounts[h] || 0), 0)
+      }));
+      const maxCount = Math.max(...periodCounts.map(p => p.count)) || 1;
+      const container = document.getElementById('hour-histogram');
+      container.textContent = '';
+      periodCounts.forEach(p => {
+        const row = document.createElement('div');
+        row.className = 'bar-row';
+        const label = document.createElement('div');
+        label.className = 'bar-label';
+        label.textContent = p.label;
+        const track = document.createElement('div');
+        track.className = 'bar-track';
+        const fill = document.createElement('div');
+        fill.className = 'bar-fill';
+        fill.style.width = (p.count / maxCount) * 100 + '%';
+        fill.style.background = '#8b5cf6';
+        track.appendChild(fill);
+        const value = document.createElement('div');
+        value.className = 'bar-value';
+        value.textContent = p.count;
+        row.appendChild(label);
+        row.appendChild(track);
+        row.appendChild(value);
+        container.appendChild(row);
+      });
+    }
+    document.getElementById('timezone-select').addEventListener('change', function() {
+      const customInput = document.getElementById('custom-offset');
+      if (this.value === 'custom') {
+        customInput.style.display = 'inline-block';
+        customInput.focus();
+      } else {
+        customInput.style.display = 'none';
+        updateHourHistogram(parseInt(this.value));
+      }
+    });
+    document.getElementById('custom-offset').addEventListener('change', function() {
+      const parsed = parseInt(this.value, 10);
+      if (isNaN(parsed)) return;
+      updateHourHistogram(parsed + 8);
+    });
+  </script>
+</body>
+</html>
