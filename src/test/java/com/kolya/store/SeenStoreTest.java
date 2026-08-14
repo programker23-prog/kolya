@@ -6,6 +6,7 @@ import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -49,5 +50,17 @@ public class SeenStoreTest {
         // The same id marked seen once must still read as seen on repeated checks,
         // regardless of anything about the underlying email having changed.
         assertTrue(store.contains("entry-A"));
+    }
+
+    @Test
+    public void sizeReflectsMarkedCount() throws Exception {
+        SeenStore store = new SeenStore(new File(tempFolder.getRoot(), "seen.txt"));
+
+        assertEquals(0, store.size());
+        store.markSeen("entry-A");
+        store.markSeen("entry-B");
+        store.markSeen("entry-A");
+
+        assertEquals(2, store.size());
     }
 }
