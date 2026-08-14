@@ -23,7 +23,7 @@ public class ReminderStore {
     }
 
     public synchronized List<Reminder> list() throws IOException {
-        if (!file.exists()) {
+        if (!file.exists() || file.length() == 0) {
             return new ArrayList<>();
         }
         return mapper.readValue(file, listType);
