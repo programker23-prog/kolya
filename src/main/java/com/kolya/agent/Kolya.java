@@ -8,6 +8,7 @@ import com.kolya.llm.LlmClient;
 import com.kolya.llm.OkHttpLlmClient;
 import com.kolya.mail.MailChannel;
 import com.kolya.mail.MockMailChannel;
+import com.kolya.mail.OutlookMailChannel;
 import com.kolya.store.ReminderStore;
 import com.kolya.store.SeenStore;
 import com.kolya.tools.AddReminderTool;
@@ -54,6 +55,11 @@ public class Kolya {
         String channel = config.getMail().getChannel();
         if ("mock".equals(channel)) {
             return new MockMailChannel();
+        }
+        if ("outlook".equals(channel)) {
+            // Native DLL directory: target/natives, produced by maven-dependency-plugin
+            // at package time and expected to sit next to the fat jar at runtime.
+            return new OutlookMailChannel(new File("natives"), config.getMail().getFolder());
         }
         throw new IllegalArgumentException("unsupported mail.channel: " + channel);
     }
