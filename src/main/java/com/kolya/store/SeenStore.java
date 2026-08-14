@@ -44,6 +44,10 @@ public class SeenStore {
         return seenIds.contains(id);
     }
 
+    public synchronized int size() {
+        return seenIds.size();
+    }
+
     public synchronized void markSeen(String id) throws IOException {
         if (seenIds.contains(id)) {
             return;
