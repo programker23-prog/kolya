@@ -60,7 +60,7 @@ public class DashboardServerTest {
         AgentLoop agentLoop = new AgentLoop(llm, registry, 6, auditLogger);
         EmailProcessor processor = new EmailProcessor(mailChannel, seenStore, agentLoop, auditLogger);
 
-        dashboard = new DashboardServer(0, reminderStore, seenStore, auditFile, processor);
+        dashboard = new DashboardServer(0, reminderStore, seenStore, auditFile, processor, mailChannel);
         dashboard.start();
         baseUrl = "http://127.0.0.1:" + dashboard.getPort();
     }
@@ -137,5 +137,45 @@ public class DashboardServerTest {
                 .url(baseUrl + "/api/poll")
                 .post(RequestBody.create(new byte[0], null))
                 .build()).execute().close();
+    }
+
+    @Test
+    public void seedEmailAddsAnUnreadMessageToTheMockChannel() throws Exception {
+        llm.thenReturn(ChatResult.finalContent("auto-reply"));
+        String payload = "{\"from\":\"ivan@example.com\",\"subject\":\"hi\",\"body\":\"remind me to call Ivan\"}";
+
+        Response seedResponse = http.newCall(new Request.Builder()
+                .url(baseUrl + "/api/seed-email")
+                .post(RequestBody.create(payload, okhttp3.MediaType.get("application/json")))
+                .build()).execute();
+        assertEquals(200, seedResponse.code());
+
+        Response pollResponse = http.newCall(new Request.Builder()
+                .url(baseUrl + "/api/poll")
+                .post(RequestBody.create(new byte[0], null))
+                .build()).execute();
+        JsonNode pollJson = mapper.readTree(pollResponse.body().string());
+
+        assertEquals(1, pollJson.get("processed").asInt());
+        assertEquals(1, mailChannel.getSentReplies().size());
+        assertEquals("auto-reply", mailChannel.getSentReplies().get(0).getReplyText());
+    }
+
+    @Test
+    public void seedEmailIsUnsupportedWhenNoMockChannelIsWired() throws Exception {
+        DashboardServer dashboardWithoutMock = new DashboardServer(
+                0, reminderStore, new SeenStore(new File(tempFolder.getRoot(), "seen2.txt")), null, null, null);
+        dashboardWithoutMock.start();
+        try {
+            String baseUrl2 = "http://127.0.0.1:" + dashboardWithoutMock.getPort();
+            Response response = http.newCall(new Request.Builder()
+                    .url(baseUrl2 + "/api/seed-email")
+                    .post(RequestBody.create("{}", okhttp3.MediaType.get("application/json")))
+                    .build()).execute();
+
+            assertEquals(400, response.code());
+        } finally {
+            dashboardWithoutMock.stop();
+        }
     }
 }
