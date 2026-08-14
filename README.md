@@ -87,6 +87,37 @@ is deliberately more forgiving for `audit.hmacKeyEnv` (a hardening feature,
 not an external credential), logging a WARN and continuing with a fixed
 fallback key rather than refusing to start.
 
+## Testing on macOS (no Windows, no real Outlook)
+
+JACOB is a Java-COM bridge, and COM automation only exists on Windows --
+Outlook for Mac has no COM object model at all, so `OutlookMailChannel`
+cannot run on a MacBook regardless of any code change here (this is a
+platform limitation, not a bug). Two ways to actually exercise the agent on
+a Mac, from least to most interactive:
+
+1. **`mvn test`** -- the full suite (53 tests) already drives the tool-loop,
+   idempotency, golden examples, and audit log end to end through
+   `MockLlmClient`/`MockMailChannel`. This is the fastest way to confirm
+   the agent logic itself works.
+2. **The dashboard's "Send test email" panel** -- run the jar with
+   `mail.channel: mock` and `web.enabled: true`, open
+   `http://127.0.0.1:<web.port>/`, type a subject/body in the "Send test
+   email" panel, and hit **Send & poll**. That calls `POST
+   /api/seed-email` (adds an unread `Msg` to the running `MockMailChannel`),
+   then `POST /api/poll` (drives one real `EmailProcessor.pollOnce()` --
+   including a real call to whatever `llm.endpoint`/`OPENAI_API_KEY` is
+   configured, not a mock), then refreshes. The agent's actual reply shows
+   up in the "Agent replies" panel; recent audit events and any reminders
+   it created show up in their own panels too. With a real `OPENAI_API_KEY`
+   this is a genuine, interactive, end-to-end test of the exact same
+   `AgentLoop`/`EmailProcessor` code that would run against real Outlook --
+   the only difference is where the email comes from.
+
+`/api/seed-email` and `/api/replies` both return `400`/empty when no
+`MockMailChannel` is wired (i.e. when running with `mail.channel: outlook`),
+so this stays a testing-only affordance and never masquerades as talking to
+a real mailbox.
+
 ## Running against real Outlook (`mail.channel: outlook`)
 
 This path is **not exercised by `mvn test`** -- JACOB's static initializer
@@ -111,10 +142,12 @@ running and configured against the target mailbox:
 
 ## Local status dashboard (optional, beyond the original assignment scope)
 
-Set `web.enabled: true` to start a small read-only dashboard at
+Set `web.enabled: true` to start a small dashboard at
 `http://127.0.0.1:<web.port>/` -- reminders, recent audit events (event
-names and hashes only, never raw email content), and a "Poll now" button.
-Built on the JDK's own `com.sun.net.httpserver.HttpServer` (no new
+names and hashes only, never raw email content), a "Poll now" button, and
+(when running with `mail.channel: mock`) a "Send test email" panel plus an
+"Agent replies" panel -- see "Testing on macOS" above for the interactive
+workflow this enables. Built on the JDK's own `com.sun.net.httpserver.HttpServer` (no new
 dependency), binds to loopback only, and is off by default so it never
 affects the graded core path. See `com.kolya.web.DashboardServer` and
 `PLAN.md` section 8 for the design rationale.
@@ -178,7 +211,7 @@ live.
 
 ## Tests
 
-`mvn test` is green with no Outlook/Windows present (50 tests as of this
+`mvn test` is green with no Outlook/Windows present (53 tests as of this
 writing). Coverage includes: every tool, the tool-loop against a scripted
 mock LLM client (happy path, malformed `tool_calls`, the `maxSteps` guard,
 and LLM failure -- all without a crash), `MailChannel` against a mock,
