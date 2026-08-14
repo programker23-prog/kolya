@@ -42,17 +42,22 @@ mvn package    # produces target/kolya-<version>.jar (fat jar) and unpacks
                # used only when mail.channel: outlook)
 ```
 
-Run it (mock mail channel -- no Outlook needed):
+Run it (mock mail channel -- no Outlook needed). `config.yaml` isn't
+committed (it's gitignored so nothing environment-specific ends up tracked);
+copy the provided example first:
 
 ```bash
-export OPENAI_API_KEY="sk-..."          # required even with mail.channel: mock,
-                                         # since the LLM client is constructed eagerly
-java -jar target/kolya-<version>.jar path/to/config.yaml
+cp config.example.yaml config.yaml     # only needed once
+export OPENAI_API_KEY="sk-..."         # required even with mail.channel: mock,
+                                        # since the LLM client is constructed eagerly
+java -jar target/kolya-<version>.jar config.yaml
 ```
 
 `MockMailChannel` starts empty, so with no unread mail seeded it will simply
 poll and find nothing every `pollSeconds` -- useful for confirming the
-process starts, wires up, and shuts down cleanly.
+process starts, wires up, and shuts down cleanly. To actually see it
+process an email, use the dashboard's "Send test email" panel (`config.yaml`
+has `web.enabled: true` by default) -- see "Testing on macOS" below.
 
 ## Config
 
