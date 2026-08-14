@@ -59,6 +59,19 @@
     font-size: 0.85rem;
   }
   button:disabled { opacity: 0.6; cursor: default; }
+  input, textarea {
+    width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.5rem;
+    font: inherit;
+    margin-bottom: 0.5rem;
+    box-sizing: border-box;
+  }
+  textarea { min-height: 4.5rem; resize: vertical; }
+  .field-label { font-size: 0.75rem; color: var(--muted); margin-bottom: 0.2rem; }
 </style>
 </head>
 <body>
@@ -76,8 +89,25 @@
     </div>
 
     <div class="panel">
+      <h2>Send test email (mock channel only)</h2>
+      <div class="field-label">From</div>
+      <input id="seedFrom" value="tester@example.com">
+      <div class="field-label">Subject</div>
+      <input id="seedSubject" value="hi">
+      <div class="field-label">Body</div>
+      <textarea id="seedBody">Remind me tomorrow at 10 to call Ivan</textarea>
+      <button id="seedBtn">Send &amp; poll</button>
+      <div id="seedError" class="muted" style="margin-top:0.5rem"></div>
+    </div>
+
+    <div class="panel">
       <h2>Reminders</h2>
       <ul id="reminders"><li class="muted">loading&hellip;</li></ul>
+    </div>
+
+    <div class="panel">
+      <h2>Agent replies (mock channel only)</h2>
+      <ul id="replies"><li class="muted">loading&hellip;</li></ul>
     </div>
 
     <div class="panel">
@@ -115,12 +145,51 @@ async function refresh() {
     li.textContent = a.ts + '  ' + a.event + (a.tool ? ('  tool=' + a.tool) : '');
     aList.appendChild(li);
   });
+
+  const replies = await (await fetch('/api/replies')).json();
+  const rpList = document.getElementById('replies');
+  rpList.innerHTML = '';
+  if (replies.replies.length === 0) {
+    rpList.innerHTML = '<li class="muted">none yet -- try "Send &amp; poll"</li>';
+  }
+  replies.replies.slice().reverse().forEach(r => {
+    const li = document.createElement('li');
+    li.textContent = r.replyText;
+    rpList.appendChild(li);
+  });
 }
 
 document.getElementById('pollBtn').addEventListener('click', async () => {
   const btn = document.getElementById('pollBtn');
   btn.disabled = true;
   try {
+    await fetch('/api/poll', { method: 'POST' });
+    await refresh();
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('seedBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('seedBtn');
+  const errorBox = document.getElementById('seedError');
+  btn.disabled = true;
+  errorBox.textContent = '';
+  try {
+    const seedResponse = await fetch('/api/seed-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: document.getElementById('seedFrom').value,
+        subject: document.getElementById('seedSubject').value,
+        body: document.getElementById('seedBody').value
+      })
+    });
+    if (!seedResponse.ok) {
+      const err = await seedResponse.json();
+      errorBox.textContent = err.error || ('HTTP ' + seedResponse.status);
+      return;
+    }
     await fetch('/api/poll', { method: 'POST' });
     await refresh();
   } finally {
