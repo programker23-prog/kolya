@@ -15,6 +15,7 @@ import com.kolya.tools.AddReminderTool;
 import com.kolya.tools.CurrentDateTimeTool;
 import com.kolya.tools.FindItemsTool;
 import com.kolya.tools.ToolRegistry;
+import com.kolya.web.DashboardServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,14 +37,21 @@ public class Kolya {
                 config.getLlm().getEndpoint(), config.getLlm().getModel(), apiKey, config.getLlm().getTimeoutMs());
 
         MailChannel mailChannel = buildMailChannel(config);
-        EmailProcessor processor = buildEmailProcessor(config, mailChannel, llmClient);
+        Wiring wiring = buildWiring(config, mailChannel, llmClient);
+
+        if (config.getWeb() != null && config.getWeb().isEnabled()) {
+            DashboardServer dashboard = new DashboardServer(
+                    config.getWeb().getPort(), wiring.reminderStore, wiring.seenStore,
+                    wiring.auditFile, wiring.processor);
+            dashboard.start();
+        }
 
         log.info("event=kolya_started channel={} pollSeconds={}",
                 config.getMail().getChannel(), config.getMail().getPollSeconds());
 
         while (true) {
             try {
-                processor.pollOnce();
+                wiring.processor.pollOnce();
             } catch (RuntimeException e) {
                 log.warn("event=poll_cycle_failed reason={}", e.getMessage());
             }
@@ -65,6 +73,10 @@ public class Kolya {
     }
 
     static EmailProcessor buildEmailProcessor(AppConfig config, MailChannel mailChannel, LlmClient llmClient) {
+        return buildWiring(config, mailChannel, llmClient).processor;
+    }
+
+    private static Wiring buildWiring(AppConfig config, MailChannel mailChannel, LlmClient llmClient) {
         File storeDir = new File(config.getStore().getPath());
         storeDir.mkdirs();
 
@@ -73,8 +85,8 @@ public class Kolya {
 
         String hmacKey = SecretResolver.resolveWithInsecureFallback(
                 config.getAudit().getHmacKeyEnv(), INSECURE_DEFAULT_AUDIT_KEY);
-        AuditLogger auditLogger = new AuditLogger(
-                new File(storeDir, "audit.jsonl"), hmacKey.getBytes(StandardCharsets.UTF_8), Clock.systemUTC());
+        File auditFile = new File(storeDir, "audit.jsonl");
+        AuditLogger auditLogger = new AuditLogger(auditFile, hmacKey.getBytes(StandardCharsets.UTF_8), Clock.systemUTC());
 
         ToolRegistry registry = new ToolRegistry();
         registry.register(new CurrentDateTimeTool(Clock.systemUTC()));
@@ -82,6 +94,22 @@ public class Kolya {
         registry.register(new FindItemsTool(reminderStore));
 
         AgentLoop agentLoop = new AgentLoop(llmClient, registry, config.getAgent().getMaxSteps(), auditLogger);
-        return new EmailProcessor(mailChannel, seenStore, agentLoop, auditLogger);
+        EmailProcessor processor = new EmailProcessor(mailChannel, seenStore, agentLoop, auditLogger);
+
+        return new Wiring(reminderStore, seenStore, auditFile, processor);
+    }
+
+    private static final class Wiring {
+        final ReminderStore reminderStore;
+        final SeenStore seenStore;
+        final File auditFile;
+        final EmailProcessor processor;
+
+        Wiring(ReminderStore reminderStore, SeenStore seenStore, File auditFile, EmailProcessor processor) {
+            this.reminderStore = reminderStore;
+            this.seenStore = seenStore;
+            this.auditFile = auditFile;
+            this.processor = processor;
+        }
     }
 }
