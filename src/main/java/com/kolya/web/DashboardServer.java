@@ -78,6 +78,7 @@ public class DashboardServer {
         server.createContext("/api/audit", this::handleAudit);
         server.createContext("/api/poll", this::handlePoll);
         server.createContext("/api/seed-email", this::handleSeedEmail);
+        server.createContext("/api/replies", this::handleReplies);
         server.setExecutor(null);
         server.start();
         log.info("event=dashboard_started port={}", getPort());
@@ -198,6 +199,20 @@ public class DashboardServer {
         ObjectNode response = mapper.createObjectNode();
         response.put("entryId", entryId);
         sendJson(exchange, response);
+    }
+
+    private void handleReplies(HttpExchange exchange) throws IOException {
+        ArrayNode items = mapper.createArrayNode();
+        if (mockMailChannel != null) {
+            for (MockMailChannel.SentReply reply : mockMailChannel.getSentReplies()) {
+                ObjectNode node = items.addObject();
+                node.put("entryId", reply.getOriginalMessage().getEntryId());
+                node.put("replyText", reply.getReplyText());
+            }
+        }
+        ObjectNode root = mapper.createObjectNode();
+        root.set("replies", items);
+        sendJson(exchange, root);
     }
 
     private void sendJsonError(HttpExchange exchange, int status, String message) throws IOException {
