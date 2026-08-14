@@ -178,4 +178,19 @@ public class DashboardServerTest {
             dashboardWithoutMock.stop();
         }
     }
+
+    @Test
+    public void repliesEndpointExposesMockChannelSentReplies() throws Exception {
+        llm.thenReturn(ChatResult.finalContent("Sure, I will call Ivan."));
+        mailChannel.seedUnread(new Msg("entry-1", "msg-1", "ivan@example.com", "hi",
+                "remind me to call Ivan", "2026-08-14T09:00:00Z"));
+        dashboardPollOnce();
+
+        Response response = http.newCall(new Request.Builder().url(baseUrl + "/api/replies").build()).execute();
+        JsonNode json = mapper.readTree(response.body().string());
+
+        assertEquals(1, json.get("replies").size());
+        assertEquals("entry-1", json.get("replies").get(0).get("entryId").asText());
+        assertEquals("Sure, I will call Ivan.", json.get("replies").get(0).get("replyText").asText());
+    }
 }
