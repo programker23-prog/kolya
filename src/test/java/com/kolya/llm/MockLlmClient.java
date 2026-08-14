@@ -1,6 +1,7 @@
 package com.kolya.llm;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 
@@ -8,6 +9,7 @@ import java.util.List;
 public class MockLlmClient implements LlmClient {
 
     private final Deque<ScriptedResponse> queue = new ArrayDeque<>();
+    private final List<List<ChatMessage>> receivedMessages = new ArrayList<>();
     private ChatResult repeatingDefault;
     private int callCount = 0;
 
@@ -29,6 +31,7 @@ public class MockLlmClient implements LlmClient {
     @Override
     public ChatResult chat(List<ChatMessage> messages, List<ToolSpec> tools) throws LlmException {
         callCount++;
+        receivedMessages.add(new ArrayList<>(messages));
         ScriptedResponse next = queue.poll();
         if (next != null) {
             if (next.exception != null) {
@@ -44,6 +47,10 @@ public class MockLlmClient implements LlmClient {
 
     public int getCallCount() {
         return callCount;
+    }
+
+    public List<ChatMessage> getMessagesReceivedOnCall(int oneBasedCallIndex) {
+        return receivedMessages.get(oneBasedCallIndex - 1);
     }
 
     private static class ScriptedResponse {
