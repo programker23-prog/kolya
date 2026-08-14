@@ -1,5 +1,6 @@
 package com.kolya.agent;
 
+import com.kolya.audit.AuditLogger;
 import com.kolya.llm.ChatMessage;
 import com.kolya.mail.MailChannel;
 import com.kolya.mail.Msg;
@@ -28,11 +29,17 @@ public class EmailProcessor {
     private final MailChannel mailChannel;
     private final SeenStore seenStore;
     private final AgentLoop agentLoop;
+    private final AuditLogger auditLogger;
 
     public EmailProcessor(MailChannel mailChannel, SeenStore seenStore, AgentLoop agentLoop) {
+        this(mailChannel, seenStore, agentLoop, null);
+    }
+
+    public EmailProcessor(MailChannel mailChannel, SeenStore seenStore, AgentLoop agentLoop, AuditLogger auditLogger) {
         this.mailChannel = mailChannel;
         this.seenStore = seenStore;
         this.agentLoop = agentLoop;
+        this.auditLogger = auditLogger;
     }
 
     /** Processes all currently-unread, not-yet-seen emails. Returns how many were processed. */
@@ -44,13 +51,16 @@ public class EmailProcessor {
                 continue;
             }
 
-            AgentResult result = agentLoop.run(buildInitialMessages(msg));
+            AgentResult result = agentLoop.run(buildInitialMessages(msg), key);
             if (result.isReply()) {
                 mailChannel.reply(msg, result.getText());
             }
 
             markSeen(key);
             log.info("event=agent_mail_seen entryId={}", key);
+            if (auditLogger != null) {
+                auditLogger.log("agent_mail_seen", key, null, null);
+            }
             processed++;
         }
         return processed;
